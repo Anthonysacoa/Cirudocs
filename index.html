@@ -174,19 +174,20 @@ async function shKeys(u){
     var m = s.exists() ? (s.data() || {}).k : '';
     if(!m) throw {code: 'nokey'};
     var names = ['base'].concat(SHC);
-    for(var i = 0; i < names.length; i++) ks[names[i]] = await shDerive(m, names[i]);
+    var dv = await Promise.all(names.map(function(n){ return shDerive(m, n); }));
+    names.forEach(function(n, i){ ks[n] = dv[i]; });
     try {
-      for(var n in ks){ var cur = await GHFB.dl.get('llaves/' + n); if(!cur || cur.k !== ks[n]) await GHFB.dl.set('llaves/' + n, {k: ks[n]}); }
+      await Promise.all(Object.keys(ks).map(function(n){ return GHFB.dl.get('llaves/' + n).then(function(cur){ if(!cur || cur.k !== ks[n]) return GHFB.dl.set('llaves/' + n, {k: ks[n]}); }); }));
     } catch(e){ SH.warn = 'No pude guardar las llaves de los cursos en Firebase, así que los demás todavía no pueden entrar. Revisa que pegaste las reglas nuevas y vuelve a abrir la página.'; }
     return ks;
   }
   var b = await GHFB.dl.get('llaves/base');
   if(!b || !b.k) throw {code: 'nobase'};
   ks.base = b.k;
-  for(var c = 0; c < SHC.length; c++){
-    try { var x = await GHFB.dl.get('llaves/' + SHC[c]); if(x && x.k) ks[SHC[c]] = x.k; }
-    catch(e){ if(((e && e.code) || '') !== 'permission-denied') throw e; }
-  }
+  var got = await Promise.all(SHC.map(function(c){
+    return GHFB.dl.get('llaves/' + c).catch(function(e){ if(((e && e.code) || '') !== 'permission-denied') throw e; return null; });
+  }));
+  got.forEach(function(x, c){ if(x && x.k) ks[SHC[c]] = x.k; });
   return ks;
 }
 async function shVer(){
@@ -203,6 +204,7 @@ async function shVer(){
   }
 }
 function shProg(){
+  if(!SH.busy) return;
   var a = 0, t = 0; for(var k in SH.prog){ a += SH.prog[k][0]; t += SH.prog[k][1]; }
   if(t) shStage('Descargando ' + (SHN[SH.cur] || 'el curso') + '…', 20 + 70 * a / t);
 }
@@ -279,20 +281,32 @@ function shWarn(m){
   x.style.cssText = 'position:absolute;right:8px;top:6px;border:0;background:none;font-size:22px;cursor:pointer;color:inherit';
   x.onclick = function(){ w.remove(); }; w.appendChild(x); document.body.appendChild(w);
 }
+// Adelanta la versión y los archivos (cifrados) mientras se revisa la sesión y las llaves.
+var SHPRE = {};
+function shPre(){
+  try {
+    SHPRE.ver = shVer(); SHPRE.ver.catch(function(){});
+    var cur = ''; try { cur = localStorage.getItem('ecoeCurso') || ''; } catch(e){}
+    if(!cur) return;
+    SHPRE.ver.then(function(v){ SH.ver = SH.ver || v; ['app'].concat(cur && v.f[cur] ? [cur] : []).forEach(function(n){ SHPRE[n] = shGet(n, true); SHPRE[n].catch(function(){}); }); }).catch(function(){});
+  } catch(e){}
+}
 async function shLoad(u){
   shStage('Verificando tu acceso…', 8);
   SH.keys = await shKeys(u);
   var ok = SHC.filter(function(c){ return !!SH.keys[c]; });
   if(!ok.length) throw {code: 'nocurso'};
   shStage('Buscando la última versión…', 16);
-  SH.ver = await shVer();
+  SH.ver = await (SHPRE.ver || shVer()).catch(function(){ return shVer(); });
   var cur = ''; try { cur = localStorage.getItem('ecoeCurso') || ''; } catch(e){}
   if(ok.indexOf(cur) < 0) cur = ok[0];
   try { localStorage.setItem('ecoeCurso', cur); } catch(e){}
   SH.cur = cur;
-  var got = await Promise.all([shGet('app', true), shGet(cur, true)]);
+  var gp = function(n){ return SHPRE[n] ? SHPRE[n].catch(function(){ return shGet(n, true); }) : shGet(n, true); };
+  var got = await Promise.all([gp('app'), gp(cur)]);
   shStage('Preparando la página…', 95);
-  var app = await shDec(got[0], 'base', true), cj = JSON.parse(await shDec(got[1], cur, true));
+  var dd = await Promise.all([shDec(got[0], 'base', true), shDec(got[1], cur, true)]);
+  var app = dd[0], cj = JSON.parse(dd[1]);
   window.__CURSO = cur; window.__CURSOK = ok; window.__SP = cj.S || {}; SH.F = cj.F || {};
   window.__CDATA = cur === 'psq' ? {PSQ: cj.D} : cj.D;
   shMount(app); shImgs(); shClean();
@@ -326,6 +340,7 @@ shEl('shin').onclick = function(){ GHFB.signIn().catch(shErr); };
 shEl('shout').onclick = function(){ SHR.edit = false; GHFB.signOut(); };
 shEl('shre').onclick = function(){ location.reload(); };
 shShow('load'); shStage('Revisando tu sesión…', 2);
+shPre();
 if(window.GHFB) shStart(); else document.addEventListener('ghfb-ready', shStart);
 })();
 </script>
