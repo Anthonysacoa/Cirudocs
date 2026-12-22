@@ -64,6 +64,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 #shdemo .dop.no{border-color:#c81e3c;background:#fdecef;color:#8a1029}
 #shdemo .dex{margin:10px 0 0;font-size:14.5px;line-height:1.5}
 @media (max-width:900px){ .mbrand{display:flex;margin:0 0 14px} .mbrand svg.lg{width:42px;height:42px} .mbrand .wm{font-size:26px} #shhero .brand{display:none} }
+body.shl #shhero{display:none}body.shl #shw{grid-template-columns:1fr}body.shl #shside{min-height:100vh}
 @media (max-width:900px){ #shw{grid-template-columns:1fr} #shside{order:-1;min-height:440px} }
 @media (max-width:560px){ .fl{grid-template-columns:1fr} #shc{padding:22px 18px} }
 </style>
@@ -120,6 +121,8 @@ var SH = {busy: false, keys: {}, ck: {}, ver: null, F: {}, packs: {}, cur: '', p
 var SHN = {cx2: 'Cirugía II', psq: 'Psiquiatría'};
 function shEl(i){ return document.getElementById(i); }
 function shShow(state, msg, bad, req){
+  document.body.classList.toggle('shl', state === 'load');
+  shEl('shre').textContent = 'Ya me dieron acceso, entrar';
   shEl('shbarw').classList.toggle('hide', state !== 'load');
   shEl('shin').classList.toggle('hide', state !== 'out');
   shEl('shinnote').classList.toggle('hide', state !== 'out');
@@ -222,12 +225,20 @@ function shProg(){
   if(t) shStage('Descargando ' + (SHN[SH.cur] || 'el curso') + '…', 20 + 70 * a / t);
 }
 // Cada archivo se guarda en el dispositivo; solo se vuelve a bajar cuando cambia.
+async function shSum(u){ var d = await crypto.subtle.digest('SHA-256', u); return Array.from(new Uint8Array(d)).map(function(b){ return b.toString(16).padStart(2, '0'); }).join('').slice(0, 12); }
 async function shGet(name, prog){
-  var v = SH.ver.f[name]; if(!v) throw {code: 'nofile'};
+  var v = SH.ver.f[name]; if(!v) throw {code: 'nofile', f: name};
   var url = name.replace('/', '_') + '.bin?v=' + v, c = null;
-  try { c = await caches.open('ecoe-cursos'); var m = await c.match(url); if(m) return new Uint8Array(await m.arrayBuffer()); } catch(e){ c = null; }
-  var r = await fetch(url);
-  if(!r.ok) throw {code: 'nofile'};
+  try { c = await caches.open('ecoe-cursos'); var m = await c.match(url); if(m){ var mu = new Uint8Array(await m.arrayBuffer()); if(await shSum(mu) === v) return mu; c.delete(url); } } catch(e){ c = null; }
+  for(var t = 0; t < 2; t++){
+    var buf = await shFetch(url + (t ? '&r=' + Date.now() : ''), name, prog, t);
+    if(await shSum(buf) === v){ if(c){ try { await c.put(url, new Response(buf.slice().buffer)); } catch(e){} } return buf; }
+  }
+  throw {code: 'mezcla', f: name};
+}
+async function shFetch(url, name, prog, t){
+  var r = await fetch(url, t ? {cache: 'reload'} : undefined);
+  if(!r.ok) throw {code: 'nofile', f: name};
   var buf, len = +(r.headers.get('content-length') || 0);
   if(prog && len && r.body && r.body.getReader){
     var rd = r.body.getReader(), parts = [], got = 0;
@@ -235,7 +246,6 @@ async function shGet(name, prog){
     for(;;){ var x = await rd.read(); if(x.done) break; parts.push(x.value); got += x.value.length; SH.prog[name][0] = got; shProg(); }
     buf = new Uint8Array(got); var o = 0; parts.forEach(function(p){ buf.set(p, o); o += p.length; });
   } else buf = new Uint8Array(await r.arrayBuffer());
-  if(c){ try { await c.put(url, new Response(buf.slice().buffer)); } catch(e){} }
   return buf;
 }
 async function shClean(){
@@ -247,7 +257,7 @@ async function shClean(){
 }
 async function shDec(bytes, n, gz){
   if(!SH.ck[n]) SH.ck[n] = await crypto.subtle.importKey('raw', b64u(SH.keys[n]), 'AES-GCM', false, ['decrypt']);
-  var pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: bytes.slice(0, 12)}, SH.ck[n], bytes.slice(12));
+  var pt; try { pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: bytes.slice(0, 12)}, SH.ck[n], bytes.slice(12)); } catch(e){ throw {code: 'mezcla', f: n}; }
   if(!gz) return new Uint8Array(pt);
   return new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
 }
@@ -312,7 +322,7 @@ async function shLoad(u){
   shStage('Buscando la última versión…', 16);
   SH.ver = await (SHPRE.ver || shVer()).catch(function(){ return shVer(); });
   var cur = ''; try { cur = localStorage.getItem('ecoeCurso') || ''; } catch(e){}
-  if(ok.indexOf(cur) < 0) cur = ok[0];
+  if(ok.indexOf(cur) < 0){ if(cur && SHN[cur]) SH.warn = 'Tu cuenta todavía no tiene acceso a ' + SHN[cur] + ', así que se abrió ' + SHN[ok[0]] + '. Pídele acceso a quien administra la página.'; cur = ok[0]; }
   try { localStorage.setItem('ecoeCurso', cur); } catch(e){}
   SH.cur = cur;
   var gp = function(n){ return SHPRE[n] ? SHPRE[n].catch(function(){ return shGet(n, true); }) : shGet(n, true); };
@@ -344,6 +354,7 @@ function shStart(){
       if(c === 'permission-denied' || c === 'nocurso') shShow('denied', '', false, {code: c});
       else if(c === 'nokey') shShow('denied', 'Falta poner la clave en Firebase.', true);
       else if(c === 'nobase') shShow('denied', 'La página se está preparando. Quien la administra tiene que abrirla una vez con su cuenta.', true);
+      else if(c === 'mezcla' || c === 'nofile'){ shShow('denied', 'La página se está actualizando y todavía faltan archivos por subir' + (e.f ? ' (' + String(e.f).replace('/', '_') + ')' : '') + '. Espera un minuto y vuelve a intentar.', true); shEl('shre').textContent = 'Volver a intentar'; shEl('shre').classList.remove('hide'); }
       else if(c === 'unavailable' || c === 'auth/network-request-failed' || c === 'nover' || e instanceof TypeError) shShow('denied', 'No hay conexión. Prueba de nuevo en un momento.', true);
       else shShow('denied', 'No se pudo abrir la página. Recarga e intenta de nuevo.', true);
     });
