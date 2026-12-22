@@ -55,6 +55,15 @@ body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,-app
 #shok{background:var(--pril);border-radius:10px;padding:12px 14px;font-size:14.5px;line-height:1.45}
 #shok a,#shreq a{color:var(--pri);font-weight:600}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.mbrand{display:none}
+#shdemo{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--soft);max-width:36em}
+#shdemo .dk{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--pri);margin:0 0 6px}
+#shdemo .dq{margin:0 0 10px;font-weight:600;line-height:1.45}
+#shdemo .dop{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:9px 12px;margin:6px 0;font:500 14.5px/1.4 Figtree,system-ui,sans-serif;cursor:pointer;min-height:44px}
+#shdemo .dop.ok{border-color:#15803d;background:#e9f8ef;color:#0f5132}
+#shdemo .dop.no{border-color:#c81e3c;background:#fdecef;color:#8a1029}
+#shdemo .dex{margin:10px 0 0;font-size:14.5px;line-height:1.5}
+@media (max-width:900px){ .mbrand{display:flex;margin:0 0 14px} .mbrand svg.lg{width:42px;height:42px} .mbrand .wm{font-size:26px} #shhero .brand{display:none} }
 @media (max-width:900px){ #shw{grid-template-columns:1fr} #shside{order:-1;min-height:440px} }
 @media (max-width:560px){ .fl{grid-template-columns:1fr} #shc{padding:22px 18px} }
 </style>
@@ -71,6 +80,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
     <li><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>Simulacros por nivel</li>
     <li><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Tu plan de estudio</li>
   </ul>
+  <div id="shdemo"><p class="dk">Prueba una pregunta</p>
+    <p class="dq">Mujer de 68 años con dolor intenso en el ojo derecho, visión borrosa con halos, náuseas y vómitos. Ojo rojo, córnea turbia y pupila en midriasis media que no reacciona a la luz. ¿Qué haces primero?</p>
+    <div id="shdo"></div><p class="dex hide" id="shdx"></p></div>
 </section>
 <div id="shside">
   <svg class="scene" viewBox="0 0 600 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -80,6 +92,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
     <g transform="translate(420 540)"><circle r="62" fill="#000" fill-opacity=".14"/><circle r="62" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="10" stroke-dasharray="290 400" stroke-linecap="round" transform="rotate(-90)"/><text y="10" text-anchor="middle" fill="#fff" font-size="30" font-weight="800" font-family="Figtree,sans-serif">1:24</text></g>
   </svg>
   <aside id="shc">
+    <div class="brand mbrand"><svg class="lg" viewBox="0 0 64 64" aria-hidden="true"><path d="M45 14.5A19 19 0 1 0 31 47.5" fill="none" style="stroke:var(--lgn)" stroke-width="6.2" stroke-linecap="round"/><path d="M25.5 18.5v6.5a5.5 5.5 0 0 0 11 0v-6.5" fill="none" style="stroke:var(--lgn)" stroke-width="2.4" stroke-linecap="round"/><circle cx="25.5" cy="18" r="1.7" style="fill:var(--lgn)"/><circle cx="36.5" cy="18" r="1.7" style="fill:var(--lgn)"/><path d="M31 30.5v3.5a4.5 4.5 0 0 0 9 0v-2" fill="none" style="stroke:var(--lgn)" stroke-width="2.4" stroke-linecap="round"/><circle cx="40" cy="29.5" r="3.2" style="fill:var(--bg);stroke:var(--lgn)" stroke-width="2.2"/><circle cx="40" cy="29.5" r="1.3" style="fill:var(--lgb)"/><path d="M47 12.5h3.5V9h4v3.5H58v4h-3.5V20h-4v-3.5H47z" style="fill:var(--lgb)"/><path d="M9 48.5c9-4.5 16-3 23 2.5 7-5.5 14-7 23-2.5" fill="none" style="stroke:var(--lgb)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 54.5c10-4.5 18-3 25 2.5 7-5.5 15-7 25-2.5" fill="none" style="stroke:var(--lgn)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="wm"><b>Ciru</b><i>docs</i></span></div>
     <h2 id="shh">Entra a tus cursos</h2>
     <p id="shtxt">Usa tu cuenta de Google. Si todavía no tienes acceso, podrás pedirlo aquí mismo.</p>
     <div id="shbarw" class="hide"><div id="shbar"><i></i></div><div id="shstep"><span id="shstx">Verificando tu acceso…</span><span id="shpct"></span></div></div>
@@ -2024,6 +2037,23 @@ re2js/build/index.js:
    *)
 */
 
+</script>
+<script>
+(function(){
+  var O = [['Bajar la presión con acetazolamida y timolol, pilocarpina cuando baje, y luego iridotomía láser', 1],
+    ['Corticoide tópico y ciclopléjico por una uveítis anterior aguda', 0],
+    ['Colirio antibiótico por una conjuntivitis bacteriana', 0],
+    ['Atropina en colirio para aliviar el dolor y control en 48 horas', 0],
+    ['Lente de contacto terapéutica por una queratitis', 0]];
+  var box = document.getElementById('shdo'), ex = document.getElementById('shdx'), done = false;
+  O.forEach(function(o, i){ var b = document.createElement('button'); b.type = 'button'; b.className = 'dop'; b.textContent = 'ABCDE'[i] + '. ' + o[0];
+    b.onclick = function(){ if(done) return; done = true;
+      [].forEach.call(box.children, function(x, k){ if(O[k][1]) x.classList.add('ok'); });
+      if(!o[1]) b.classList.add('no');
+      ex.textContent = (o[1] ? 'Correcto. ' : 'No es esa. ') + 'Es un glaucoma agudo de ángulo cerrado: la pupila en midriasis media fija y la córnea edematosa lo delatan. Primero se baja la presión con fármacos y después se hace la iridotomía láser en ambos ojos. La atropina dilata la pupila y empeora el cierre del ángulo. En Cirudocs cada pregunta trae su explicación y la parte del resumen que la respalda.';
+      ex.classList.remove('hide'); };
+    box.appendChild(b); });
+})();
 </script>
 </body>
 </html>
