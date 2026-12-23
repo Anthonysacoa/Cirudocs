@@ -67,6 +67,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 body.shl #shhero{display:none}body.shl #shw{grid-template-columns:1fr}body.shl #shside{min-height:100vh}
 @media (max-width:900px){ #shw{grid-template-columns:1fr} #shside{order:-1;min-height:440px} }
 @media (max-width:560px){ .fl{grid-template-columns:1fr} #shc{padding:22px 18px} }
+
+/* propuesta v33 */
+#shhero h1{font-size:clamp(28px,3.3vw,42px)!important;letter-spacing:-.015em}
+#shdemo{padding:14px 16px}
+#shdo{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#shdemo .dop{margin:0!important;padding:7px 10px!important;font-size:13.5px!important}
+@media (max-width:900px){ #shdo{grid-template-columns:1fr} }
 </style>
 </head>
 <body>
@@ -192,6 +199,7 @@ async function shKeys(u){
     var names = ['base'].concat(SHC);
     var dv = await Promise.all(names.map(function(n){ return shDerive(m, n); }));
     names.forEach(function(n, i){ ks[n] = dv[i]; });
+    SH.adm = await shDerive(m, 'adm');
     try {
       await Promise.all(Object.keys(ks).map(function(n){ return GHFB.dl.get('llaves/' + n).then(function(cur){ if(!cur || cur.k !== ks[n]) return GHFB.dl.set('llaves/' + n, {k: ks[n]}); }); }));
     } catch(e){ SH.warn = 'No pude guardar las llaves de los cursos en Firebase, así que los demás todavía no pueden entrar. Revisa que pegaste las reglas nuevas y vuelve a abrir la página.'; }
@@ -330,8 +338,9 @@ async function shLoad(u){
   shStage('Preparando la página…', 95);
   var dd = await Promise.all([shDec(got[0], 'base', true), shDec(got[1], cur, true)]);
   var app = dd[0], cj = JSON.parse(dd[1]);
-  window.__CURSO = cur; window.__CURSOK = ok; window.__SP = cj.S || {}; SH.F = cj.F || {};
+  window.__ADMK = SH.adm || null; window.__CURSO = cur; window.__CURSOK = ok; window.__SP = cj.S || {}; SH.F = cj.F || {};
   window.__CDATA = cur === 'psq' ? {PSQ: cj.D} : cj.D;
+  window.__MIGLOAD = function(){ return SH.mig || (SH.mig = shGet('mig/' + cur).then(function(b){ return shDec(b, cur, true); }).then(JSON.parse).catch(function(e){ SH.mig = null; throw e; })); };
   shMount(app); shImgs(); shClean();
   if(SH.warn) shWarn(SH.warn);
 }
