@@ -312,6 +312,128 @@ function shWarn(m){
   x.style.cssText = 'position:absolute;right:8px;top:6px;border:0;background:none;font-size:22px;cursor:pointer;color:inherit';
   x.onclick = function(){ w.remove(); }; w.appendChild(x); document.body.appendChild(w);
 }
+// ---------- Sin conexión ----------
+// Días que un curso descargado abre sin internet antes de pedir que te conectes para comprobar el acceso.
+var OFF_DIAS = 3;
+// Hasta cuándo abre sin internet: OFF_DIAS desde la última comprobación (m.comp). Lo descargado con la versión
+// del 26 dic, 00:43 UTC, no guardó m.comp: su plazo era la comprobación + 7 días, así que se toma esa fecha menos 7.
+function offHasta(m){ var c = m.comp || (m.hasta ? m.hasta - 7 * 864e5 : 0); return c ? c + OFF_DIAS * 864e5 : 0; }
+// Lo descargado son los mismos archivos cifrados de siempre (caché 'ecoe-cursos'). Para abrirlos sin red se guardan
+// las llaves de los cursos descargados como CryptoKey no exportables en IndexedDB, junto con la cuenta y el plazo.
+var OFF = {db: null, on: false, hasta: 0, busy: {}};
+function offDB(){
+  if(OFF.db) return OFF.db;
+  OFF.db = new Promise(function(ok, no){ var r = indexedDB.open('cirudocs-sinred', 1); r.onupgradeneeded = function(){ r.result.createObjectStore('g'); }; r.onsuccess = function(){ ok(r.result); }; r.onerror = function(){ no(r.error); }; });
+  OFF.db.catch(function(){ OFF.db = null; });
+  return OFF.db;
+}
+function offTx(mode, fn){ return offDB().then(function(db){ return new Promise(function(ok, no){ var t = db.transaction('g', mode), q = fn(t.objectStore('g')); t.oncomplete = function(){ ok(q && 'result' in q ? q.result : undefined); }; t.onerror = t.onabort = function(){ no(t.error); }; }); }); }
+function offGet(k){ return offTx('readonly', function(st){ return st.get(k); }).catch(function(){ return undefined; }); }
+function offPut(k, v){ return offTx('readwrite', function(st){ return st.put(v, k); }); }
+function offDel(k){ return offTx('readwrite', function(st){ return st.delete(k); }).catch(function(){}); }
+function offWipe(){ OFF.hasta = 0; return offTx('readwrite', function(st){ return st.clear(); }).catch(function(){}); }
+function offImp(raw){ return crypto.subtle.importKey('raw', b64u(raw), 'AES-GCM', false, ['decrypt']); }
+function offNet(e){ var c = (e && e.code) || ''; return c === 'unavailable' || c === 'deadline-exceeded' || c === 'auth/network-request-failed' || c === 'nover' || e instanceof TypeError || /offline|network|failed to fetch/i.test(String(e && e.message || '')); }
+function offFiles(c, ver){ return Object.keys(ver.f).filter(function(n){ return n === 'app' || n === 'pcvm' || n === c || n === 'mig/' + c || n.indexOf('img/' + c + '_') === 0; }); }
+function offUrl(n, ver){ return n.replace('/', '_') + '.bin?v=' + ver.f[n]; }
+async function offMeta(){ var m = await offGet('meta'); return m && m.uid ? m : null; }
+// Con internet: renueva las llaves y el plazo de los cursos descargados; borra lo que la cuenta ya no puede abrir.
+async function offSync(u){
+  var m = await offMeta(); if(!m) return;
+  if(m.uid !== u.uid){ await offWipe(); return; }
+  var dl = m.dl || {}, quit = [];
+  for(var c in dl){
+    if(SH.keys[c]) await offPut('k:' + c, await offImp(SH.keys[c]));
+    else { delete dl[c]; quit.push(c); await offDel('k:' + c); }
+  }
+  if(!Object.keys(dl).length){ await offWipe(); }
+  else { await offDel('pausa'); await offPut('k:base', await offImp(SH.keys.base)); m.dl = dl; m.comp = Date.now(); m.hasta = offHasta(m); m.visto = Math.max(m.visto || 0, Date.now()); await offPut('meta', m); OFF.hasta = m.hasta; }
+  if(quit.length) SH.warn = 'Tu cuenta ya no tiene acceso a ' + quit.map(function(c){ return SHN[c] || c; }).join(' y ') + ', así que se borró su descarga para usar sin internet.';
+}
+// Sin internet: abre con las llaves guardadas si la cuenta es la misma y el plazo sigue vigente.
+async function offKeys(u){
+  var m = await offMeta();
+  if(!m || m.uid !== u.uid || !Object.keys(m.dl || {}).length || await offGet('pausa')) throw {code: 'offnone'};
+  var now = Date.now();
+  if(now > offHasta(m)) throw {code: 'offexp'};
+  if(now < (m.visto || 0) - 3 * 36e5) throw {code: 'offclock'};
+  var kb = await offGet('k:base'); if(!kb) throw {code: 'offnone'};
+  var ks = {base: '-'}; SH.ck.base = kb;
+  for(var c in m.dl){ var k = await offGet('k:' + c); if(k){ SH.ck[c] = k; ks[c] = '-'; } }
+  m.visto = Math.max(m.visto || 0, now); await offPut('meta', m).catch(function(){});
+  OFF.on = true; OFF.hasta = offHasta(m);
+  return ks;
+}
+async function offCached(ver){ var out = {}; try { var c = await caches.open('ecoe-cursos'), ks = await c.keys(); ks.forEach(function(q){ var u = new URL(q.url); out[u.pathname.slice(u.pathname.lastIndexOf('/') + 1) + u.search] = 1; }); } catch(e){} return out; }
+async function offEstado(){
+  var m = await offMeta(), pz = await offGet('pausa'), ver = SH.ver, have = ver ? await offCached(ver) : {}, cs = {};
+  (window.__CURSOK || []).forEach(function(c){
+    var fs = ver ? offFiles(c, ver) : [], z = (ver && ver.z) || {}, tot = 0, got = 0, falt = 0;
+    fs.forEach(function(n){ var b = z[n] || 0; tot += b; if(have[offUrl(n, ver)]) got += b; else falt++; });
+    cs[c] = {n: SHN[c] || c, dl: !!(m && m.dl && m.dl[c] && !pz), bajando: !!OFF.busy[c], total: tot, listo: got, faltan: falt, archivos: fs.length};
+  });
+  var est = null; try { if(navigator.storage && navigator.storage.estimate) est = await navigator.storage.estimate(); } catch(e){}
+  var per = null; try { if(navigator.storage && navigator.storage.persisted) per = await navigator.storage.persisted(); } catch(e){}
+  return {cursos: cs, hasta: m && !pz ? offHasta(m) : 0, dias: OFF_DIAS, sinred: OFF.on, enLinea: navigator.onLine !== false, usado: est && est.usage, cuota: est && est.quota, persistente: per};
+}
+async function offBajar(c, cb){
+  if(OFF.busy[c]) return;
+  if(OFF.on || navigator.onLine === false) throw {code: 'offline'};
+  if(!SH.keys[c] || !SH.keys.base || SH.keys[c] === '-') throw {code: 'nokey'};
+  OFF.busy[c] = true;
+  try {
+    var ver = SH.ver, fs = offFiles(c, ver), z = ver.z || {}, tot = 0, done = 0, n = 0, have = await offCached(ver);
+    fs.forEach(function(x){ tot += z[x] || 1; });
+    var tick = function(){ if(cb) try { cb({listo: done, total: tot, n: n, de: fs.length}); } catch(e){} };
+    var cola = fs.slice(), err = null;
+    var obrero = async function(){ while(cola.length && !err){ var x = cola.shift(); try { if(!have[offUrl(x, ver)]) await shGet(x); } catch(e){ err = e; } done += z[x] || 1; n++; tick(); } };
+    tick(); await Promise.all([obrero(), obrero(), obrero()]);
+    if(err) throw err;
+    have = await offCached(ver); if(fs.some(function(x){ return !have[offUrl(x, ver)]; })) throw {code: 'espacio'};
+    var m = (await offMeta()) || {uid: GHFB.auth.currentUser.uid, dl: {}};
+    if(m.uid !== GHFB.auth.currentUser.uid) m = {uid: GHFB.auth.currentUser.uid, dl: {}};
+    m.dl = m.dl || {}; m.dl[c] = 1;
+    // si mientras bajaba la cuenta quedó fuera por el límite de dispositivos, no se devuelven las llaves
+    if(await offGet('pausa')){ await offPut('meta', m); return; }
+    await offPut('k:base', await offImp(SH.keys.base)); await offPut('k:' + c, await offImp(SH.keys[c])); m.comp = Date.now(); m.hasta = offHasta(m); m.visto = Math.max(m.visto || 0, Date.now());
+    await offPut('meta', m); OFF.hasta = m.hasta;
+    try { if(navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch(e){}
+  } finally { OFF.busy[c] = false; }
+}
+async function offBorrar(c){
+  var m = await offMeta(), ver = SH.ver;
+  if(m && m.dl){ delete m.dl[c]; }
+  await offDel('k:' + c);
+  if(!m || !Object.keys(m.dl || {}).length) await offWipe(); else await offPut('meta', m);
+  if(ver){ try { var cc = await caches.open('ecoe-cursos'), keep = {}; Object.keys((m && m.dl) || {}).forEach(function(o){ offFiles(o, ver).forEach(function(n){ keep[n] = 1; }); });
+    keep.app = 1; keep.pcvm = 1; keep[SH.cur] = 1; keep['mig/' + SH.cur] = 1;
+    for(var i = 0, fs = offFiles(c, ver); i < fs.length; i++) if(!keep[fs[i]]) await cc.delete(offUrl(fs[i], ver)); } catch(e){} }
+}
+// Si la cuenta se abrió en otro dispositivo y este quedó fuera, deja de abrir sin internet hasta volver a entrar aquí.
+async function offPausar(){ var m = await offMeta(); if(!m) return; await offPut('pausa', 1).catch(function(){}); for(var c in (m.dl || {})) await offDel('k:' + c); await offDel('k:base'); OFF.hasta = 0; }
+// Al volver la señal: comprueba el acceso, renueva el plazo y trae lo que cambió de los cursos descargados.
+async function offRefrescar(){
+  var u = window.GHFB && GHFB.auth.currentUser; if(!u || navigator.onLine === false) return false;
+  var ks;
+  try { ks = await Promise.race([shKeys(u), new Promise(function(_, no){ setTimeout(function(){ no({code: 'unavailable'}); }, 15000); })]); }
+  catch(e){ if(offNet(e)) return false; await offWipe(); location.reload(); return false; }
+  SH.keys = ks; try { SH.ver = await shVer(); } catch(e){}
+  if(!ks[SH.cur]){ await offSync(u).catch(function(){}); location.reload(); return false; }
+  OFF.on = false;
+  await offSync(u); offActualizar().catch(function(){});
+  return true;
+}
+async function offActualizar(){
+  var m = await offMeta(); if(!m || OFF.on || navigator.onLine === false || await offGet('pausa')) return;
+  for(var c in (m.dl || {})){ if(SH.keys[c] && SH.keys[c] !== '-') try { await offBajar(c); } catch(e){} }
+}
+window.__OFF = {estado: offEstado, bajar: offBajar, borrar: offBorrar, pausar: offPausar, refrescar: offRefrescar, borrarTodo: offWipe, dias: OFF_DIAS, sinred: function(){ return OFF.on; }};
+setInterval(function(){ if(OFF.on && OFF.hasta && Date.now() > OFF.hasta && !document.getElementById('offvence')){
+  var d = document.createElement('div'); d.id = 'offvence'; d.setAttribute('role', 'alertdialog');
+  d.style.cssText = 'position:fixed;inset:0;z-index:2000;background:rgba(10,20,18,.72);display:flex;align-items:center;justify-content:center;padding:20px';
+  d.innerHTML = '<div style="background:#fff;color:#15211d;border-radius:16px;padding:22px;max-width:420px;font:15px/1.5 system-ui,sans-serif"><b style="font-size:17px">Conéctate a internet</b><p>Pasaron ' + OFF_DIAS + ' días desde que comprobaste tu acceso. Conéctate una vez y vuelve a abrir Cirudocs para seguir usando la descarga. Tu avance quedó guardado en este dispositivo.</p><button type="button" style="border:0;background:#0e7c6b;color:#fff;border-radius:10px;padding:10px 16px;font-weight:700" onclick="location.reload()">Volver a intentar</button></div>';
+  document.body.appendChild(d);
+} }, 60000);
 // Adelanta la versión y los archivos (cifrados) mientras se revisa la sesión y las llaves.
 var SHPRE = {};
 function shPre(){
@@ -324,30 +446,42 @@ function shPre(){
 }
 async function shLoad(u){
   shStage('Verificando tu acceso…', 8);
-  SH.keys = await shKeys(u);
+  OFF.on = false;
+  try {
+    if(navigator.onLine === false) throw {code: 'unavailable'};
+    SH.keys = await Promise.race([shKeys(u), new Promise(function(_, no){ setTimeout(function(){ no({code: 'unavailable'}); }, 20000); })]);
+  } catch(e){
+    if(!offNet(e)) throw e;
+    shStage('Sin conexión: abriendo tu descarga…', 12);
+    SH.keys = await offKeys(u);
+  }
+  if(!OFF.on) await offSync(u).catch(function(){});
   var ok = SHC.filter(function(c){ return !!SH.keys[c]; });
   if(!ok.length) throw {code: 'nocurso'};
   shStage('Buscando la última versión…', 16);
   SH.ver = await (SHPRE.ver || shVer()).catch(function(){ return shVer(); });
   var cur = ''; try { cur = localStorage.getItem('ecoeCurso') || ''; } catch(e){}
-  if(ok.indexOf(cur) < 0){ if(cur && SHN[cur]) SH.warn = 'Tu cuenta todavía no tiene acceso a ' + SHN[cur] + ', así que se abrió ' + SHN[ok[0]] + '. Pídele acceso a quien administra la página.'; cur = ok[0]; }
+  if(ok.indexOf(cur) < 0){ if(cur && SHN[cur]) SH.warn = OFF.on ? SHN[cur] + ' no está descargado para usar sin internet, así que se abrió ' + SHN[ok[0]] + '.' : 'Tu cuenta todavía no tiene acceso a ' + SHN[cur] + ', así que se abrió ' + SHN[ok[0]] + '. Pídele acceso a quien administra la página.'; cur = ok[0]; }
   try { localStorage.setItem('ecoeCurso', cur); } catch(e){}
   SH.cur = cur;
   var gp = function(n){ return SHPRE[n] ? SHPRE[n].catch(function(){ return shGet(n, true); }) : shGet(n, true); };
-  var got = await Promise.all([gp('app'), gp(cur)]);
+  var got; try { got = await Promise.all([gp('app'), gp(cur)]); } catch(e){ if(OFF.on && offNet(e)) throw {code: 'offfalta'}; throw e; }
   shStage('Preparando la página…', 95);
   var dd = await Promise.all([shDec(got[0], 'base', true), shDec(got[1], cur, true)]);
   var app = dd[0], cj = JSON.parse(dd[1]);
-  window.__ADMK = SH.adm || null; window.__CURSO = cur; window.__CURSOK = ok; window.__SP = cj.S || {}; SH.F = cj.F || {};
+  window.__ADMK = SH.adm || null; window.__CURSO = cur; window.__CURSOK = OFF.on ? SHC.filter(function(c){ return !!SH.ck[c] || !!SH.keys[c]; }) : ok; window.__SINRED = OFF.on ? {hasta: OFF.hasta} : null; window.__SP = cj.S || {}; SH.F = cj.F || {};
   window.__CDATA = cur === 'psq' ? {PSQ: cj.D} : cj.D;
+  window.__PCVMLOAD = function(){ return SH.pcvm || (SH.pcvm = (SH.ver.f.pcvm ? shGet('pcvm').then(function(b){ return shDec(b, 'base', true); }).then(function(t){ var o = JSON.parse(t); window.PCVMOD = o.PCVMOD; window.PCVPAS = o.PCVPAS; }) : Promise.resolve()).catch(function(e){ SH.pcvm = null; })); };
   window.__MIGLOAD = function(){ return SH.mig || (SH.mig = shGet('mig/' + cur).then(function(b){ return shDec(b, cur, true); }).then(JSON.parse).catch(function(e){ SH.mig = null; throw e; })); };
   shMount(app); shImgs(); shClean();
   if(SH.warn) shWarn(SH.warn);
+  if(!OFF.on) setTimeout(function(){ offActualizar().catch(function(){}); }, 4000);
 }
 function shErr(e){
   var c = (e && e.code) || '';
   if(c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request' || c === 'auth/user-cancelled') return;
   if(c === 'auth/unauthorized-domain') shShow('out', 'Falta agregar esta dirección en Firebase, en Authentication › Configuración › Dominios autorizados.', true);
+  else if(navigator.onLine === false || c === 'auth/network-request-failed') shShow('out', 'Necesitas conexión a internet para entrar con Google.', true);
   else shShow('out', 'No se pudo entrar con Google. Prueba de nuevo.', true);
 }
 function shStart(){
@@ -360,7 +494,11 @@ function shStart(){
     shLoad(u).catch(function(e){
       SH.busy = false;
       var c = (e && e.code) || '';
-      if(c === 'permission-denied' || c === 'nocurso') shShow('denied', '', false, {code: c});
+      if(c === 'permission-denied' || c === 'nocurso'){ offWipe(); shShow('denied', '', false, {code: c}); }
+      else if(c === 'offnone'){ shShow('denied', 'No hay conexión. Para abrir Cirudocs sin internet, primero descarga tu curso con conexión, en el menú › Usar sin internet.', true); shEl('shre').textContent = 'Volver a intentar'; shEl('shre').classList.remove('hide'); }
+      else if(c === 'offexp'){ shShow('denied', 'Pasaron ' + OFF_DIAS + ' días desde que comprobaste tu acceso. Conéctate a internet una vez para seguir usando tu descarga. Tu avance está guardado.', true); shEl('shre').textContent = 'Volver a intentar'; shEl('shre').classList.remove('hide'); }
+      else if(c === 'offclock'){ shShow('denied', 'La fecha de tu dispositivo parece atrasada. Corrígela o conéctate a internet para comprobar tu acceso.', true); shEl('shre').textContent = 'Volver a intentar'; shEl('shre').classList.remove('hide'); }
+      else if(c === 'offfalta'){ shShow('denied', 'Falta terminar de descargar este curso. Conéctate a internet para completarlo.', true); shEl('shre').textContent = 'Volver a intentar'; shEl('shre').classList.remove('hide'); }
       else if(c === 'nokey') shShow('denied', 'Falta poner la clave en Firebase.', true);
       else if(c === 'nobase') shShow('denied', 'La página se está preparando. Quien la administra tiene que abrirla una vez con su cuenta.', true);
       else if(c === 'mezcla' || c === 'nofile'){ shShow('denied', 'La página se está actualizando y todavía faltan archivos por subir' + (e.f ? ' (' + String(e.f).replace('/', '_') + ')' : '') + '. Espera un minuto y vuelve a intentar.', true); shEl('shre').textContent = 'Volver a intentar'; shEl('shre').classList.remove('hide'); }
@@ -370,8 +508,9 @@ function shStart(){
   });
 }
 shEl('shin').onclick = function(){ GHFB.signIn().catch(shErr); };
-shEl('shout').onclick = function(){ SHR.edit = false; GHFB.signOut(); };
+shEl('shout').onclick = function(){ SHR.edit = false; offWipe().then(function(){ GHFB.signOut(); }); };
 shEl('shre').onclick = function(){ location.reload(); };
+if('serviceWorker' in navigator && window.isSecureContext && /^https?:$/.test(location.protocol)){ navigator.serviceWorker.register('sw.js').then(function(r){ try { r.update(); } catch(e){} }).catch(function(){}); }
 shShow('load'); shStage('Revisando tu sesión…', 2);
 shPre();
 if(window.GHFB) shStart(); else document.addEventListener('ghfb-ready', shStart);
