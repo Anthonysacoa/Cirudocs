@@ -274,8 +274,11 @@ function shPack(pk){
   if(!SH.packs[pk]) SH.packs[pk] = shGet('img/' + pk).then(function(b){ return shDec(b, SH.cur, false); }).then(function(u){
     var hl = new DataView(u.buffer, u.byteOffset, 4).getUint32(0, true), base = 4 + hl;
     var H = JSON.parse(new TextDecoder().decode(u.subarray(4, base))), M = {};
-    for(var p in H) M[p] = URL.createObjectURL(new Blob([u.subarray(base + H[p][0], base + H[p][0] + H[p][1])], {type: 'image/webp'}));
-    return M;
+    var gz = [];
+    for(var p in H){ var bl = new Blob([u.subarray(base + H[p][0], base + H[p][0] + H[p][1])], {type: H[p][2] ? 'application/gzip' : 'image/webp'});
+      if(H[p][2]) gz.push((function(p, bl){ return new Response(bl.stream().pipeThrough(new DecompressionStream('gzip'))).blob().then(function(x){ M[p] = URL.createObjectURL(new Blob([x], {type: 'image/svg+xml'})); }); })(p, bl));
+      else M[p] = URL.createObjectURL(bl); }
+    return Promise.all(gz).then(function(){ return M; });
   }).catch(function(e){ delete SH.packs[pk]; throw e; });
   return SH.packs[pk];
 }
