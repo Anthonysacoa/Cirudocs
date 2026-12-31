@@ -114,6 +114,13 @@ body.shl #shhero{display:none}body.shl #shw{grid-template-columns:1fr}body.shl #
 </div>
 </div>
 <script>
+/* Lo que falta en iPadOS e iOS 15.0 a 15.3 */
+if(!Object.hasOwn) Object.hasOwn=function(o,k){ return Object.prototype.hasOwnProperty.call(o,k); };
+[Array,String].forEach(function(T){ if(!T.prototype.at) Object.defineProperty(T.prototype,'at',{configurable:true,writable:true,value:function(i){ i=Math.trunc(i)||0; if(i<0) i+=this.length; return (i<0||i>=this.length)?undefined:this[i]; }}); });
+/* fflate (MIT), solo gunzip, para Safari sin DecompressionStream */
+(()=>{var f=Uint8Array,S=Uint16Array,gr=Int32Array,tr=new f([0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0,0,0,0]),er=new f([0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13,0,0]),yr=new f([16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15]),ir=function(r,n){for(var t=new S(31),a=0;a<31;++a)t[a]=n+=1<<r[a-1];for(var i=new gr(t[30]),a=1;a<30;++a)for(var c=t[a];c<t[a+1];++c)i[c]=c-t[a]<<5|a;return{b:t,r:i}},ar=ir(tr,2),or=ar.b,wr=ar.r;or[28]=258,wr[258]=28;var sr=ir(er,0),mr=sr.b,Zr=sr.r,Y=new S(32768);for(o=0;o<32768;++o)g=(o&43690)>>1|(o&21845)<<1,g=(g&52428)>>2|(g&13107)<<2,g=(g&61680)>>4|(g&3855)<<4,Y[o]=((g&65280)>>8|(g&255)<<8)>>1;var g,o,I=(function(r,n,t){for(var a=r.length,i=0,c=new S(n);i<a;++i)r[i]&&++c[r[i]-1];var y=new S(n);for(i=1;i<n;++i)y[i]=y[i-1]+c[i-1]<<1;var p;if(t){p=new S(1<<n);var z=15-n;for(i=0;i<a;++i)if(r[i])for(var U=i<<4|r[i],w=n-r[i],e=y[r[i]-1]++<<w,s=e|(1<<w)-1;e<=s;++e)p[Y[e]>>z]=U}else for(p=new S(a),i=0;i<a;++i)r[i]&&(p[i]=Y[y[r[i]-1]++]>>15-r[i]);return p}),Z=new f(288);for(o=0;o<144;++o)Z[o]=8;var o;for(o=144;o<256;++o)Z[o]=9;var o;for(o=256;o<280;++o)Z[o]=7;var o;for(o=280;o<288;++o)Z[o]=8;var o,fr=new f(32);for(o=0;o<32;++o)fr[o]=5;var o;var xr=I(Z,9,1);var zr=I(fr,5,1),k=function(r){for(var n=r[0],t=1;t<r.length;++t)r[t]>n&&(n=r[t]);return n},u=function(r,n,t){var a=n/8|0;return(r[a]|r[a+1]<<8)>>(n&7)&t},W=function(r,n){var t=n/8|0;return(r[t]|r[t+1]<<8|r[t+2]<<16)>>(n&7)},Ar=function(r){return(r+7)/8|0},Mr=function(r,n,t){return(n==null||n<0)&&(n=0),(t==null||t>r.length)&&(t=r.length),new f(r.subarray(n,t))};var Sr=["unexpected EOF","invalid block type","invalid length/literal","invalid distance","stream finished","no stream handler",,"no callback","invalid UTF-8 data","extra field too long","date not in range 1980-2099","filename too long","stream finishing","invalid zip data"],l=function(r,n,t){var a=new Error(n||Sr[r]);if(a.code=r,Error.captureStackTrace&&Error.captureStackTrace(a,l),!t)throw a;return a},Ur=function(r,n,t,a){var i=r.length,c=a?a.length:0;if(!i||n.f&&!n.l)return t||new f(0);var y=!t,p=y||n.i!=2,z=n.i;y&&(t=new f(i*3));var U=function(_){var rr=t.length;if(_>rr){var nr=new f(Math.max(rr*2,_));nr.set(t),t=nr}},w=n.f||0,e=n.p||0,s=n.b||0,x=n.l,B=n.d,F=n.m,D=n.n,G=i*8;do{if(!x){w=u(r,e,1);var O=u(r,e+1,3);if(e+=3,O)if(O==1)x=xr,B=zr,F=9,D=5;else if(O==2){var P=u(r,e,31)+257,j=u(r,e+10,15)+4,J=P+u(r,e+5,31)+1;e+=14;for(var T=new f(J),$=new f(19),h=0;h<j;++h)$[yr[h]]=u(r,e+h*3,7);e+=j*3;for(var K=k($),ur=(1<<K)-1,lr=I($,K,1),h=0;h<J;){var Q=lr[u(r,e,ur)];e+=Q&15;var v=Q>>4;if(v<16)T[h++]=v;else{var A=0,E=0;for(v==16?(E=3+u(r,e,3),e+=2,A=T[h-1]):v==17?(E=3+u(r,e,7),e+=3):v==18&&(E=11+u(r,e,127),e+=7);E--;)T[h++]=A}}var V=T.subarray(0,P),m=T.subarray(P);F=k(V),D=k(m),x=I(V,F,1),B=I(m,D,1)}else l(1);else{var v=Ar(e)+4,q=r[v-4]|r[v-3]<<8,L=v+q;if(L>i){z&&l(0);break}p&&U(s+q),t.set(r.subarray(v,L),s),n.b=s+=q,n.p=e=L*8,n.f=w;continue}if(e>G){z&&l(0);break}}p&&U(s+131072);for(var vr=(1<<F)-1,cr=(1<<D)-1,H=e;;H=e){var A=x[W(r,e)&vr],M=A>>4;if(e+=A&15,e>G){z&&l(0);break}if(A||l(2),M<256)t[s++]=M;else if(M==256){H=e,x=null;break}else{var X=M-254;if(M>264){var h=M-257,C=tr[h];X=u(r,e,(1<<C)-1)+or[h],e+=C}var N=B[W(r,e)&cr],R=N>>4;N||l(3),e+=N&15;var m=mr[R];if(R>3){var C=er[R];m+=W(r,e)&(1<<C)-1,e+=C}if(e>G){z&&l(0);break}p&&U(s+131072);var d=s+X;if(s<m){var b=c-m,pr=Math.min(m,d);for(b+s<0&&l(3);s<pr;++s)t[s]=a[b+s]}for(;s<d;++s)t[s]=t[s-m]}}n.l=x,n.p=H,n.b=s,n.f=w,x&&(w=1,n.m=F,n.d=B,n.n=D)}while(!w);return s!=t.length&&y?Mr(t,0,s):t.subarray(0,s)};var Fr=new f(0);var Dr=function(r){(r[0]!=31||r[1]!=139||r[2]!=8)&&l(6,"invalid gzip data");var n=r[3],t=10;n&4&&(t+=(r[10]|r[11]<<8)+2);for(var a=(n>>3&1)+(n>>4&1);a>0;a-=!r[t++]);return t+(n&2)},Tr=function(r){var n=r.length;return(r[n-4]|r[n-3]<<8|r[n-2]<<16|r[n-1]<<24)>>>0};function hr(r,n){var t=Dr(r);return t+8>r.length&&l(6,"invalid gzip data"),Ur(r.subarray(t,-8),{i:2},n&&n.out||new f(Tr(r)),n&&n.dictionary)}var Cr=typeof TextDecoder<"u"&&new TextDecoder,Ir=0;try{Cr.decode(Fr,{stream:!0}),Ir=1}catch{}window.__gunzip=hr;})();
+</script>
+<script>
 var GH_FB_CONFIG = {
   apiKey: "AIzaSyBSgCoZv4AIO0QHQG7zt3TbJBhHaZwJRkI",
   authDomain: "readmedu.firebaseapp.com",
@@ -127,6 +134,11 @@ var ADMH = '694df276bf9a04f94ecd4b54dc2b9a126468a50543e45c72377dac2a8444d257', S
 var SH = {busy: false, keys: {}, ck: {}, ver: null, F: {}, packs: {}, cur: '', prog: {}};
 var SHN = {cx2: 'Cirugía II', psq: 'Psiquiatría'};
 function shEl(i){ return document.getElementById(i); }
+// iPad y iPhone con sistema anterior a 16.4 no tienen DecompressionStream: se usa el descompresor incluido.
+function shGz(bl){ if(typeof DecompressionStream !== 'undefined' && bl.stream) return new Response(bl.stream().pipeThrough(new DecompressionStream('gzip'))).blob(); return (bl.arrayBuffer ? bl.arrayBuffer() : new Response(bl).arrayBuffer()).then(function(ab){ return new Blob([window.__gunzip(new Uint8Array(ab))]); }); }
+// Navegadores dentro de otras apps: Google no deja entrar desde ahí.
+var SH_APP = (function(u){ return /Instagram/i.test(u) ? 'Instagram' : /FBAN|FBAV|FB_IAB|FBIOS/.test(u) ? 'Facebook' : /musical_ly|TikTok|BytedanceWebview/i.test(u) ? 'TikTok' : /Snapchat/i.test(u) ? 'Snapchat' : /\bLine\//.test(u) ? 'LINE' : /; wv\)/.test(u) ? 'otra app' : ''; })(navigator.userAgent || '');
+function shAppMsg(){ return 'Abriste Cirudocs dentro de ' + (SH_APP === 'otra app' ? 'otra app' : SH_APP) + ', y Google no deja entrar desde ahí. Toca el menú (los tres puntos ··· o el ícono de compartir) y elige «Abrir en el navegador» o «Abrir en Safari». También puedes copiar el enlace y pegarlo en Safari o Chrome.'; }
 function shShow(state, msg, bad, req){
   document.body.classList.toggle('shl', state === 'load');
   shEl('shre').textContent = 'Ya me dieron acceso, entrar';
@@ -267,7 +279,7 @@ async function shDec(bytes, n, gz){
   if(!SH.ck[n]) SH.ck[n] = await crypto.subtle.importKey('raw', b64u(SH.keys[n]), 'AES-GCM', false, ['decrypt']);
   var pt; try { pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: bytes.slice(0, 12)}, SH.ck[n], bytes.slice(12)); } catch(e){ throw {code: 'mezcla', f: n}; }
   if(!gz) return new Uint8Array(pt);
-  return new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  return shGz(new Blob([pt])).then(function(b){ return b.text ? b.text() : new Response(b).text(); });
 }
 // Imágenes: cada tema trae las suyas en un paquete que se baja recién cuando aparece en pantalla.
 function shPack(pk){
@@ -276,7 +288,7 @@ function shPack(pk){
     var H = JSON.parse(new TextDecoder().decode(u.subarray(4, base))), M = {};
     var gz = [];
     for(var p in H){ var bl = new Blob([u.subarray(base + H[p][0], base + H[p][0] + H[p][1])], {type: H[p][2] ? 'application/gzip' : 'image/webp'});
-      if(H[p][2]) gz.push((function(p, bl){ return new Response(bl.stream().pipeThrough(new DecompressionStream('gzip'))).blob().then(function(x){ M[p] = URL.createObjectURL(new Blob([x], {type: 'image/svg+xml'})); }); })(p, bl));
+      if(H[p][2]) gz.push((function(p, bl){ return shGz(bl).then(function(x){ M[p] = URL.createObjectURL(new Blob([x], {type: 'image/svg+xml'})); }); })(p, bl));
       else M[p] = URL.createObjectURL(bl); }
     return Promise.all(gz).then(function(){ return M; });
   }).catch(function(e){ delete SH.packs[pk]; throw e; });
@@ -485,13 +497,22 @@ function shErr(e){
   if(c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request' || c === 'auth/user-cancelled') return;
   if(c === 'auth/unauthorized-domain') shShow('out', 'Falta agregar esta dirección en Firebase, en Authentication › Configuración › Dominios autorizados.', true);
   else if(navigator.onLine === false || c === 'auth/network-request-failed') shShow('out', 'Necesitas conexión a internet para entrar con Google.', true);
-  else shShow('out', 'No se pudo entrar con Google. Prueba de nuevo.', true);
+  else if(SH_APP || c === 'auth/operation-not-supported-in-this-environment') shShow('out', SH_APP ? shAppMsg() : 'Este navegador no permite entrar con Google. Abre la página en Safari o Chrome.', true);
+  else if(c === 'auth/web-storage-unsupported') shShow('out', 'Tu navegador está bloqueando lo que Google necesita para entrar (puede ser la navegación privada). Abre la página en una pestaña normal de Safari o Chrome.', true);
+  else if(c === 'auth/popup-blocked') shShow('out', 'Tu navegador bloqueó la ventana de Google. En el iPad o iPhone: Ajustes › Apps › Safari › desactiva «Bloquear ventanas emergentes» y vuelve a tocar Entrar.', true);
+  else shShow('out', 'No se pudo entrar con Google. Prueba de nuevo. Si vuelve a pasar, envía una captura de este mensaje' + (c ? ' (código: ' + c + ')' : '') + '.', true);
+}
+// Si Google devolvió a la página sin sesión (le pasa a Safari cuando bloquea la ventana), se explica qué hacer.
+function shRedirFallo(){
+  shShow('out', 'Volviste de Google pero tu navegador no guardó la sesión. Suele pasar en Safari cuando bloquea la ventana de Google. En el iPad o iPhone: Ajustes › Apps › Safari › desactiva «Bloquear ventanas emergentes», vuelve aquí y toca Entrar. Si no funciona, prueba con Chrome.', true);
 }
 function shStart(){
-  if(!window.crypto || !crypto.subtle || typeof DecompressionStream === 'undefined'){ shShow('out', 'Este navegador es muy antiguo para abrir la página. Actualízalo o usa Chrome.', true); return; }
-  GHFB.getRedirectResult().catch(shErr);
+  if(!window.crypto || !crypto.subtle || (typeof DecompressionStream === 'undefined' && !window.__gunzip) || !window.TextEncoder){ shShow('out', 'Este navegador es muy antiguo para abrir Cirudocs. Actualiza el sistema del equipo (en el iPad: Ajustes › General › Actualización de software) o entra desde otro dispositivo.', true); shEl('shin').classList.add('hide'); return; }
+  var redir = 0; try { redir = +sessionStorage.getItem('shRedir') || 0; sessionStorage.removeItem('shRedir'); } catch(e){}
+  if(redir && Date.now() - redir > 15 * 60000) redir = 0;
+  GHFB.getRedirectResult().then(function(r){ if(!(r && r.user) && redir && !GHFB.auth.currentUser){ SH.redirMsg = 1; shRedirFallo(); } }).catch(shErr);
   GHFB.onAuth(function(u){
-    if(!u){ shShow('out'); return; }
+    if(!u){ if(SH.redirMsg) shRedirFallo(); else if(SH_APP) shShow('out', shAppMsg(), true); else shShow('out'); return; }
     if(SH.busy) return; SH.busy = true;
     shShow('load'); shStage('Verificando tu acceso…', 4);
     shLoad(u).catch(function(e){
@@ -510,7 +531,11 @@ function shStart(){
     });
   });
 }
-shEl('shin').onclick = function(){ GHFB.signIn().catch(shErr); };
+shEl('shin').onclick = function(){
+  // se anota la hora: si Google termina por redirigir y vuelve sin sesión, se explica al regresar
+  try { sessionStorage.setItem('shRedir', String(Date.now())); } catch(e){}
+  GHFB.signIn().then(function(){ try { sessionStorage.removeItem('shRedir'); } catch(e){} }, function(e){ try { sessionStorage.removeItem('shRedir'); } catch(x){} shErr(e); });
+};
 shEl('shout').onclick = function(){ SHR.edit = false; offWipe().then(function(){ GHFB.signOut(); }); };
 shEl('shre').onclick = function(){ location.reload(); };
 if('serviceWorker' in navigator && window.isSecureContext && /^https?:$/.test(location.protocol)){ navigator.serviceWorker.register('sw.js').then(function(r){ try { r.update(); } catch(e){} }).catch(function(){}); }
